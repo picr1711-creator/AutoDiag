@@ -1,0 +1,2030 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AutoDiag — Sistema Experto Automotriz</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+/* ═══════════════════════════════════════════════════════════════════
+   VARIABLES Y RESET
+═══════════════════════════════════════════════════════════════════ */
+:root {
+  --bg-deep:      #0F172A;
+  --bg-card:      #1E293B;
+  --bg-panel:     #162032;
+  --blue:         #2563EB;
+  --blue-light:   #3B82F6;
+  --blue-glow:    rgba(37,99,235,0.18);
+  --cyan:         #06B6D4;
+  --surface:      #273548;
+  --border:       #2D3F55;
+  --text:         #F1F5F9;
+  --text-muted:   #94A3B8;
+  --text-dim:     #64748B;
+  --green:        #10B981;
+  --green-dim:    rgba(16,185,129,0.15);
+  --yellow:       #F59E0B;
+  --yellow-dim:   rgba(245,158,11,0.15);
+  --red:          #EF4444;
+  --red-dim:      rgba(239,68,68,0.15);
+  --radius:       12px;
+  --radius-sm:    8px;
+  --shadow:       0 4px 24px rgba(0,0,0,0.4);
+  --transition:   0.22s cubic-bezier(.4,0,.2,1);
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+html { scroll-behavior: smooth; }
+
+body {
+  font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+  background: var(--bg-deep);
+  color: var(--text);
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   PANTALLAS (SPA)
+═══════════════════════════════════════════════════════════════════ */
+.screen { display: none; min-height: 100vh; }
+.screen.active { display: flex; flex-direction: column; }
+
+/* ═══════════════════════════════════════════════════════════════════
+   PANTALLA 1 — INICIO
+═══════════════════════════════════════════════════════════════════ */
+#screen-home {
+  align-items: center;
+  justify-content: center;
+  background: var(--bg-deep);
+  position: relative;
+  overflow: hidden;
+}
+
+.home-grid-bg {
+  position: absolute; inset: 0;
+  background-image:
+    linear-gradient(rgba(37,99,235,0.07) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(37,99,235,0.07) 1px, transparent 1px);
+  background-size: 40px 40px;
+  mask-image: radial-gradient(ellipse 80% 60% at 50% 50%, black 40%, transparent 100%);
+}
+
+.home-glow {
+  position: absolute;
+  width: 600px; height: 600px;
+  background: radial-gradient(circle, rgba(37,99,235,0.2) 0%, transparent 70%);
+  top: 50%; left: 50%;
+  transform: translate(-50%, -60%);
+  pointer-events: none;
+}
+
+.home-content {
+  position: relative;
+  text-align: center;
+  padding: 2rem;
+  max-width: 640px;
+  animation: fadeUp 0.8s ease both;
+}
+
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(30px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+.home-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--blue-glow);
+  border: 1px solid rgba(37,99,235,0.4);
+  border-radius: 100px;
+  padding: 6px 18px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--blue-light);
+  margin-bottom: 2rem;
+}
+
+.home-badge::before {
+  content: '';
+  width: 7px; height: 7px;
+  background: var(--blue-light);
+  border-radius: 50%;
+  animation: pulse 2s ease infinite;
+}
+
+@keyframes pulse {
+  0%,100% { opacity:1; transform: scale(1); }
+  50%      { opacity:0.5; transform: scale(1.4); }
+}
+
+.home-title {
+  font-size: clamp(2.2rem, 6vw, 3.8rem);
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+  margin-bottom: 1.2rem;
+}
+
+.home-title span {
+  background: linear-gradient(135deg, #2563EB 0%, #06B6D4 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+.home-desc {
+  color: var(--text-muted);
+  font-size: 1.05rem;
+  line-height: 1.7;
+  margin-bottom: 2.5rem;
+}
+
+.home-stats {
+  display: flex;
+  justify-content: center;
+  gap: 2.5rem;
+  margin-bottom: 2.5rem;
+}
+
+.stat { text-align: center; }
+.stat-num { font-size: 1.8rem; font-weight: 800; color: var(--blue-light); }
+.stat-label { font-size: 0.75rem; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.06em; margin-top: 2px; }
+
+.btn-primary {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  background: var(--blue);
+  color: #fff;
+  font-size: 1rem;
+  font-weight: 700;
+  padding: 14px 36px;
+  border-radius: 100px;
+  border: none;
+  cursor: pointer;
+  transition: var(--transition);
+  box-shadow: 0 0 30px rgba(37,99,235,0.4);
+}
+
+.btn-primary:hover {
+  background: var(--blue-light);
+  transform: translateY(-2px);
+  box-shadow: 0 0 45px rgba(37,99,235,0.6);
+}
+
+.btn-primary svg { transition: transform var(--transition); }
+.btn-primary:hover svg { transform: translateX(4px); }
+
+.home-features {
+  display: flex;
+  justify-content: center;
+  gap: 1.5rem;
+  margin-top: 3rem;
+  flex-wrap: wrap;
+}
+
+.feature-pill {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 100px;
+  font-size: 0.82rem;
+  color: var(--text-muted);
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   PANTALLA 2 — DIAGNÓSTICO
+═══════════════════════════════════════════════════════════════════ */
+#screen-diag { background: var(--bg-deep); }
+
+.diag-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 1rem 2rem;
+  background: var(--bg-card);
+  border-bottom: 1px solid var(--border);
+  position: sticky; top: 0; z-index: 100;
+}
+
+.diag-logo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 800;
+  font-size: 1.1rem;
+}
+
+.diag-logo-icon {
+  width: 34px; height: 34px;
+  background: linear-gradient(135deg, var(--blue), var(--cyan));
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.1rem;
+}
+
+.header-actions { display: flex; gap: 10px; }
+
+.btn-ghost {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 16px;
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  color: var(--text-muted);
+  font-size: 0.85rem;
+  cursor: pointer;
+  transition: var(--transition);
+}
+
+.btn-ghost:hover { background: var(--surface); color: var(--text); border-color: var(--blue); }
+
+.diag-layout {
+  display: grid;
+  grid-template-columns: 280px 1fr 300px;
+  gap: 0;
+  height: calc(100vh - 65px);
+}
+
+/* Panel izquierdo */
+.panel-left {
+  background: var(--bg-panel);
+  border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.panel-section-title {
+  padding: 1.2rem 1.2rem 0.8rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+}
+
+.search-wrap {
+  padding: 0 1rem 1rem;
+  position: relative;
+}
+
+.search-wrap input {
+  width: 100%;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 9px 12px 9px 36px;
+  color: var(--text);
+  font-size: 0.88rem;
+  outline: none;
+  transition: var(--transition);
+}
+
+.search-wrap input:focus { border-color: var(--blue); }
+.search-wrap input::placeholder { color: var(--text-dim); }
+
+.search-icon {
+  position: absolute;
+  left: 22px; top: 50%;
+  transform: translateY(-50%);
+  color: var(--text-dim);
+  font-size: 0.9rem;
+}
+
+.category-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 0 1rem 1rem;
+}
+
+.cat-tab {
+  padding: 4px 10px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 100px;
+  font-size: 0.74rem;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: var(--transition);
+  white-space: nowrap;
+}
+
+.cat-tab:hover, .cat-tab.active {
+  background: var(--blue-glow);
+  border-color: var(--blue);
+  color: var(--blue-light);
+}
+
+.symptoms-list {
+  flex: 1;
+  overflow-y: auto;
+  padding: 0 0.8rem 1rem;
+}
+
+.symptoms-list::-webkit-scrollbar { width: 4px; }
+.symptoms-list::-webkit-scrollbar-track { background: transparent; }
+.symptoms-list::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+
+.symptom-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 10px;
+  margin-bottom: 4px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: var(--transition);
+  border: 1px solid transparent;
+}
+
+.symptom-item:hover { background: var(--surface); }
+
+.symptom-item.selected {
+  background: var(--blue-glow);
+  border-color: rgba(37,99,235,0.4);
+}
+
+.symptom-check {
+  width: 18px; height: 18px;
+  min-width: 18px;
+  border: 2px solid var(--border);
+  border-radius: 4px;
+  margin-top: 1px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: var(--transition);
+}
+
+.symptom-item.selected .symptom-check {
+  background: var(--blue);
+  border-color: var(--blue);
+}
+
+.symptom-check-inner {
+  color: white;
+  font-size: 11px;
+  opacity: 0;
+  transition: var(--transition);
+}
+
+.symptom-item.selected .symptom-check-inner { opacity: 1; }
+
+.symptom-info { flex: 1; min-width: 0; }
+.symptom-icon { font-size: 0.95rem; }
+.symptom-name { font-size: 0.83rem; color: var(--text); line-height: 1.4; }
+
+.severity-dot {
+  width: 6px; height: 6px;
+  border-radius: 50%;
+  margin-top: 5px;
+  flex-shrink: 0;
+}
+.severity-dot.critica { background: var(--red); }
+.severity-dot.alta    { background: var(--yellow); }
+.severity-dot.media   { background: var(--blue-light); }
+.severity-dot.baja    { background: var(--green); }
+
+/* Panel central */
+.panel-center {
+  background: var(--bg-deep);
+  overflow-y: auto;
+  padding: 2rem;
+}
+
+.panel-center::-webkit-scrollbar { width: 6px; }
+.panel-center::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+.center-hero {
+  text-align: center;
+  padding: 3rem 1rem;
+  color: var(--text-dim);
+}
+
+.center-hero-icon {
+  font-size: 3.5rem;
+  margin-bottom: 1rem;
+  opacity: 0.4;
+}
+
+.center-hero h3 {
+  font-size: 1.1rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  margin-bottom: 0.5rem;
+}
+
+.center-hero p { font-size: 0.9rem; line-height: 1.6; }
+
+.selected-summary {
+  display: none;
+}
+
+.selected-summary.visible { display: block; }
+
+.summary-title {
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--text-dim);
+  margin-bottom: 1rem;
+}
+
+.selected-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 1.5rem;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  background: var(--blue-glow);
+  border: 1px solid rgba(37,99,235,0.4);
+  border-radius: 100px;
+  font-size: 0.8rem;
+  color: var(--blue-light);
+}
+
+.chip-remove {
+  cursor: pointer;
+  opacity: 0.6;
+  font-size: 0.75rem;
+  transition: var(--transition);
+}
+.chip-remove:hover { opacity: 1; color: var(--red); }
+
+.btn-diagnose {
+  width: 100%;
+  padding: 14px;
+  background: linear-gradient(135deg, var(--blue) 0%, var(--cyan) 100%);
+  color: white;
+  font-size: 1rem;
+  font-weight: 700;
+  border: none;
+  border-radius: var(--radius);
+  cursor: pointer;
+  transition: var(--transition);
+  margin-top: 1rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+
+.btn-diagnose:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 25px rgba(37,99,235,0.4);
+}
+
+.btn-diagnose:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+  transform: none;
+}
+
+/* Panel derecho */
+.panel-right {
+  background: var(--bg-panel);
+  border-left: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.progress-section {
+  padding: 1.2rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.progress-label {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  margin-bottom: 8px;
+}
+
+.progress-bar-wrap {
+  height: 6px;
+  background: var(--bg-card);
+  border-radius: 100px;
+  overflow: hidden;
+}
+
+.progress-bar-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--blue), var(--cyan));
+  border-radius: 100px;
+  transition: width 0.5s ease;
+  width: 0%;
+}
+
+.history-list {
+  flex: 1;
+  overflow-y: auto;
+  padding: 0.8rem;
+}
+
+.history-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px;
+  margin-bottom: 6px;
+  background: var(--bg-card);
+  border-radius: var(--radius-sm);
+  border-left: 3px solid var(--blue);
+  font-size: 0.82rem;
+  animation: slideIn 0.3s ease;
+}
+
+@keyframes slideIn {
+  from { opacity: 0; transform: translateX(10px); }
+  to   { opacity: 1; transform: translateX(0); }
+}
+
+.history-icon { font-size: 1rem; }
+.history-text { color: var(--text-muted); line-height: 1.4; }
+.history-text strong { color: var(--text); display: block; margin-bottom: 2px; }
+
+/* ═══════════════════════════════════════════════════════════════════
+   MODAL PREGUNTAS
+═══════════════════════════════════════════════════════════════════ */
+.modal-overlay {
+  display: none;
+  position: fixed; inset: 0;
+  background: rgba(0,0,0,0.75);
+  backdrop-filter: blur(4px);
+  z-index: 1000;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+}
+
+.modal-overlay.open { display: flex; }
+
+.modal {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  padding: 2rem;
+  max-width: 500px;
+  width: 100%;
+  box-shadow: var(--shadow);
+  animation: modalIn 0.3s cubic-bezier(.34,1.56,.64,1);
+}
+
+@keyframes modalIn {
+  from { opacity: 0; transform: scale(0.9) translateY(20px); }
+  to   { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+.modal-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--blue-glow);
+  border: 1px solid rgba(37,99,235,0.4);
+  border-radius: 100px;
+  padding: 4px 14px;
+  font-size: 0.73rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--blue-light);
+  margin-bottom: 1.2rem;
+}
+
+.modal-question {
+  font-size: 1.15rem;
+  font-weight: 600;
+  line-height: 1.5;
+  margin-bottom: 1.8rem;
+  color: var(--text);
+}
+
+.modal-options {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.modal-option {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 18px;
+  background: var(--surface);
+  border: 2px solid var(--border);
+  border-radius: var(--radius);
+  cursor: pointer;
+  transition: var(--transition);
+  font-size: 0.95rem;
+  color: var(--text);
+  text-align: left;
+}
+
+.modal-option:hover {
+  border-color: var(--blue);
+  background: var(--blue-glow);
+  transform: translateX(4px);
+}
+
+.modal-option-icon {
+  width: 34px; height: 34px;
+  background: var(--bg-card);
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1rem;
+  flex-shrink: 0;
+}
+
+.modal-progress {
+  margin-top: 1.5rem;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.modal-progress-dots {
+  display: flex;
+  gap: 6px;
+}
+
+.modal-dot {
+  width: 8px; height: 8px;
+  border-radius: 50%;
+  background: var(--border);
+  transition: var(--transition);
+}
+
+.modal-dot.done { background: var(--blue-light); }
+.modal-dot.active { background: var(--cyan); }
+
+/* ═══════════════════════════════════════════════════════════════════
+   PANTALLA 3 — RESULTADOS
+═══════════════════════════════════════════════════════════════════ */
+#screen-result {
+  background: var(--bg-deep);
+  flex-direction: column;
+}
+
+.result-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 1rem 2rem;
+  background: var(--bg-card);
+  border-bottom: 1px solid var(--border);
+}
+
+.result-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 2rem;
+}
+
+.result-body::-webkit-scrollbar { width: 6px; }
+.result-body::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+.result-grid {
+  display: grid;
+  grid-template-columns: 1fr 380px;
+  gap: 1.5rem;
+  max-width: 1200px;
+  margin: 0 auto;
+}
+
+/* Diagnóstico principal */
+.diagnosis-main {
+  background: var(--bg-card);
+  border-radius: 18px;
+  padding: 2rem;
+  border: 1px solid var(--border);
+  position: relative;
+  overflow: hidden;
+}
+
+.diagnosis-main::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 4px;
+  background: linear-gradient(90deg, var(--blue), var(--cyan));
+}
+
+.diagnosis-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--text-dim);
+  margin-bottom: 1.2rem;
+}
+
+.confidence-ring {
+  display: flex;
+  align-items: center;
+  gap: 1.5rem;
+  margin-bottom: 1.5rem;
+}
+
+.ring-chart {
+  position: relative;
+  width: 100px;
+  height: 100px;
+  flex-shrink: 0;
+}
+
+.ring-chart canvas { position: absolute; top: 0; left: 0; }
+
+.ring-text {
+  position: absolute;
+  top: 50%; left: 50%;
+  transform: translate(-50%, -50%);
+  text-align: center;
+}
+
+.ring-pct {
+  font-size: 1.3rem;
+  font-weight: 800;
+  color: var(--text);
+  display: block;
+  line-height: 1;
+}
+
+.ring-sub {
+  font-size: 0.62rem;
+  color: var(--text-dim);
+}
+
+.diagnosis-name {
+  font-size: 1.5rem;
+  font-weight: 800;
+  margin-bottom: 0.4rem;
+  line-height: 1.2;
+}
+
+.diagnosis-cat {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 12px;
+  background: var(--blue-glow);
+  border: 1px solid rgba(37,99,235,0.3);
+  border-radius: 100px;
+  font-size: 0.75rem;
+  color: var(--blue-light);
+  margin-bottom: 1.2rem;
+}
+
+.diagnosis-desc {
+  background: var(--surface);
+  border-radius: var(--radius);
+  padding: 1rem 1.2rem;
+  font-size: 0.88rem;
+  color: var(--text-muted);
+  line-height: 1.7;
+  margin-bottom: 1.2rem;
+  border-left: 3px solid var(--blue);
+}
+
+.info-grid {
+  display: grid;
+  grid-template-columns: minmax(160px, 240px);
+  justify-content: center;
+  gap: 0.8rem;
+  margin-bottom: 1.5rem;
+}
+
+.info-card {
+  background: var(--surface);
+  border-radius: var(--radius-sm);
+  padding: 0.8rem;
+  text-align: center;
+}
+
+.info-card-label {
+  font-size: 0.68rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--text-dim);
+  margin-bottom: 6px;
+}
+
+.info-card-value {
+  font-size: 0.95rem;
+  font-weight: 700;
+}
+
+.urgency-badge {
+  padding: 2px 10px;
+  border-radius: 100px;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+.urgency-badge.critica { background: var(--red-dim); color: var(--red); }
+.urgency-badge.alta    { background: var(--yellow-dim); color: var(--yellow); }
+.urgency-badge.media   { background: var(--blue-glow); color: var(--blue-light); }
+.urgency-badge.baja    { background: var(--green-dim); color: var(--green); }
+
+/* Secundarios + sidebar */
+.result-sidebar { display: flex; flex-direction: column; gap: 1.2rem; }
+
+.sidebar-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  overflow: hidden;
+}
+
+.sidebar-card-header {
+  padding: 1rem 1.2rem 0.8rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--text-dim);
+  border-bottom: 1px solid var(--border);
+}
+
+.alt-diagnosis {
+  padding: 1rem 1.2rem;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.alt-diagnosis:last-child { border-bottom: none; }
+
+.alt-rank {
+  font-size: 1.2rem;
+  font-weight: 800;
+  color: var(--text-dim);
+  min-width: 24px;
+}
+
+.alt-info { flex: 1; min-width: 0; }
+.alt-name { font-size: 0.85rem; font-weight: 600; color: var(--text); margin-bottom: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.alt-bar-wrap {
+  height: 5px;
+  background: var(--surface);
+  border-radius: 100px;
+  overflow: hidden;
+}
+
+.alt-bar-fill {
+  height: 100%;
+  border-radius: 100px;
+  transition: width 1s ease 0.3s;
+}
+
+.alt-pct {
+  font-size: 0.85rem;
+  font-weight: 800;
+  color: var(--text);
+  min-width: 36px;
+  text-align: right;
+}
+
+/* Chart */
+.chart-wrap {
+  padding: 1.2rem;
+  height: 220px;
+  position: relative;
+}
+
+/* Explicación */
+.explanation-section {
+  max-width: 1200px;
+  margin: 1.5rem auto 0;
+}
+
+.explanation-toggle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 20px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  cursor: pointer;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--text);
+  width: 100%;
+  transition: var(--transition);
+}
+
+.explanation-toggle:hover { border-color: var(--blue); background: var(--surface); }
+
+.explanation-body {
+  display: none;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-top: none;
+  border-radius: 0 0 var(--radius) var(--radius);
+  padding: 1.5rem;
+}
+
+.explanation-body.open { display: block; }
+
+.trace-step {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+  font-size: 0.85rem;
+}
+
+.trace-step:last-child { border-bottom: none; }
+
+.trace-icon {
+  width: 28px; height: 28px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.8rem;
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+.trace-icon.sintoma { background: var(--blue-glow); color: var(--blue-light); }
+.trace-icon.regla   { background: var(--green-dim); color: var(--green); }
+.trace-icon.pregunta{ background: var(--yellow-dim); color: var(--yellow); }
+
+.trace-text { color: var(--text-muted); line-height: 1.5; }
+.trace-text strong { color: var(--text); }
+
+/* ═══════════════════════════════════════════════════════════════════
+   RESPONSIVE
+═══════════════════════════════════════════════════════════════════ */
+@media (max-width: 1100px) {
+  .diag-layout { grid-template-columns: 260px 1fr; }
+  .panel-right { display: none; }
+  .result-grid { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 768px) {
+  .diag-layout { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
+  .panel-left {
+    max-height: 50vh;
+    border-right: none;
+    border-bottom: 1px solid var(--border);
+  }
+  .panel-center { padding: 1rem; }
+  .result-body { padding: 1rem; }
+  .home-stats { gap: 1.5rem; }
+  .diag-header { padding: 0.8rem 1rem; }
+}
+
+@media (max-width: 480px) {
+  .home-features { gap: 0.8rem; }
+  .feature-pill { font-size: 0.75rem; }
+  .home-title { font-size: 2rem; }
+  .confidence-ring { flex-direction: column; text-align: center; }
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   UTILITIES
+═══════════════════════════════════════════════════════════════════ */
+.hidden { display: none !important; }
+.text-green { color: var(--green); }
+.text-yellow { color: var(--yellow); }
+.text-red   { color: var(--red); }
+.text-blue  { color: var(--blue-light); }
+
+/* Loading spinner */
+.spinner {
+  width: 20px; height: 20px;
+  border: 2px solid rgba(255,255,255,0.3);
+  border-top-color: white;
+  border-radius: 50%;
+  animation: spin 0.7s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* Recomendación */
+.recom-box {
+  background: var(--green-dim);
+  border: 1px solid rgba(16,185,129,0.3);
+  border-radius: var(--radius);
+  padding: 1rem 1.2rem;
+  font-size: 0.88rem;
+  color: var(--text);
+  line-height: 1.7;
+  margin-top: 1rem;
+}
+
+.recom-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 700;
+  color: var(--green);
+  margin-bottom: 0.5rem;
+  font-size: 0.82rem;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+}
+
+/* No results */
+.no-results {
+  text-align: center;
+  padding: 2rem;
+  color: var(--text-dim);
+  font-size: 0.88rem;
+}
+</style>
+</head>
+<body>
+
+<!-- ══════════════════════════════════════
+     PANTALLA 1: INICIO
+══════════════════════════════════════ -->
+<section id="screen-home" class="screen active">
+  <div class="home-grid-bg"></div>
+  <div class="home-glow"></div>
+
+  <div class="home-content">
+    <div class="home-badge">Sistema Experto v2.0</div>
+
+    <h1 class="home-title">
+      Diagnóstico<br><span>Inteligente</span><br>Automotriz
+    </h1>
+
+    <p class="home-desc">
+      Motor de inferencia basado en reglas IF-THEN con factores de certeza.
+      Diagnostica fallas mecánicas, eléctricas y electrónicas en vehículos a gasolina
+      con precisión profesional.
+    </p>
+
+    <div class="home-stats">
+      <div class="stat">
+        <div class="stat-num">30</div>
+        <div class="stat-label">Síntomas</div>
+      </div>
+      <div class="stat">
+        <div class="stat-num">40</div>
+        <div class="stat-label">Causas</div>
+      </div>
+      <div class="stat">
+        <div class="stat-num">54</div>
+        <div class="stat-label">Reglas</div>
+      </div>
+      <div class="stat">
+        <div class="stat-num">9</div>
+        <div class="stat-label">Códigos OBD</div>
+      </div>
+    </div>
+
+    <button class="btn-primary" onclick="App.goTo('diag')">
+      Iniciar Diagnóstico
+      <svg width="18" height="18" fill="none" viewBox="0 0 24 24"><path stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" d="M5 12h14M12 5l7 7-7 7"/></svg>
+    </button>
+
+    <div class="home-features">
+      <div class="feature-pill">🎓 Sistemas Expertos</div>
+      <div class="feature-pill">📘 Proyecto de Fin de Módulo</div>
+    </div>
+  </div>
+</section>
+
+<!-- ══════════════════════════════════════
+     PANTALLA 2: DIAGNÓSTICO
+══════════════════════════════════════ -->
+<section id="screen-diag" class="screen">
+  <header class="diag-header">
+    <div class="diag-logo">
+      <div class="diag-logo-icon">🔧</div>
+      AutoDiag
+    </div>
+    <div class="header-actions">
+      <button class="btn-ghost" onclick="App.resetDiag()">
+        <svg width="14" height="14" fill="none" viewBox="0 0 24 24"><path stroke="currentColor" stroke-width="2" d="M1 4v6h6M23 20v-6h-6"/><path stroke="currentColor" stroke-width="2" d="M20.49 9A9 9 0 0 0 5.64 5.64L1 10m22 4-4.64 4.36A9 9 0 0 1 3.51 15"/></svg>
+        Reiniciar
+      </button>
+      <button class="btn-ghost" onclick="App.goTo('home')">
+        <svg width="14" height="14" fill="none" viewBox="0 0 24 24"><path stroke="currentColor" stroke-width="2" d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+        Inicio
+      </button>
+    </div>
+  </header>
+
+  <div class="diag-layout">
+    <!-- Panel izquierdo: síntomas -->
+    <aside class="panel-left">
+      <div class="panel-section-title">Síntomas disponibles</div>
+
+      <div class="search-wrap">
+        <span class="search-icon">🔍</span>
+        <input type="text" id="search-input" placeholder="Buscar síntoma..." oninput="App.filterSymptoms(this.value)">
+      </div>
+
+      <div class="category-tabs" id="cat-tabs"></div>
+
+      <div class="symptoms-list" id="symptoms-list"></div>
+    </aside>
+
+    <!-- Panel central: formulario -->
+    <main class="panel-center">
+      <div id="center-hero" class="center-hero">
+        <div class="center-hero-icon">🚗</div>
+        <h3>Selecciona los síntomas del vehículo</h3>
+        <p>Haz clic en los síntomas de la lista izquierda.<br>
+        Puedes seleccionar uno o varios para obtener un diagnóstico más preciso.</p>
+      </div>
+
+      <div id="selected-summary" class="selected-summary">
+        <div class="summary-title">Síntomas seleccionados</div>
+        <div id="selected-chips" class="selected-chips"></div>
+
+        <button id="btn-diagnose" class="btn-diagnose" onclick="App.startDiagnosis()" disabled>
+          <svg width="20" height="20" fill="none" viewBox="0 0 24 24"><path stroke="currentColor" stroke-width="2" d="M9 3H5a2 2 0 0 0-2 2v4m6-6h10a2 2 0 0 1 2 2v4M9 3v18m0 0h10a2 2 0 0 0 2-2V9M9 21H5a2 2 0 0 1-2-2V9m0 0h18"/></svg>
+          Analizar con Motor de Inferencia
+        </button>
+      </div>
+    </main>
+
+    <!-- Panel derecho: historial -->
+    <aside class="panel-right">
+      <div class="progress-section">
+        <div class="progress-label">
+          <span>Progreso del diagnóstico</span>
+          <span id="progress-pct">0%</span>
+        </div>
+        <div class="progress-bar-wrap">
+          <div class="progress-bar-fill" id="progress-bar"></div>
+        </div>
+      </div>
+      <div class="panel-section-title" style="padding-top:1rem">Historial de selección</div>
+      <div class="history-list" id="history-list">
+        <div class="no-results" style="padding-top:1rem;">Aún no hay síntomas seleccionados</div>
+      </div>
+    </aside>
+  </div>
+</section>
+
+<!-- ══════════════════════════════════════
+     MODAL: PREGUNTAS DIFERENCIADORAS
+══════════════════════════════════════ -->
+<div id="modal-questions" class="modal-overlay">
+  <div class="modal">
+    <div class="modal-badge">
+      🧠 Motor de Inferencia
+    </div>
+    <div id="modal-question-text" class="modal-question"></div>
+    <div id="modal-options" class="modal-options"></div>
+    <div class="modal-progress">
+      <span style="font-size:0.78rem;color:var(--text-dim)">Preguntas:</span>
+      <div class="modal-progress-dots" id="modal-dots"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════
+     PANTALLA 3: RESULTADOS
+══════════════════════════════════════ -->
+<section id="screen-result" class="screen">
+  <header class="result-header">
+    <div class="diag-logo">
+      <div class="diag-logo-icon">🏁</div>
+      Resultado del Diagnóstico
+    </div>
+    <div class="header-actions">
+      <button class="btn-ghost" onclick="App.goTo('diag'); App.resetDiag()">
+        <svg width="14" height="14" fill="none" viewBox="0 0 24 24"><path stroke="currentColor" stroke-width="2" d="M1 4v6h6M23 20v-6h-6"/><path stroke="currentColor" stroke-width="2" d="M20.49 9A9 9 0 0 0 5.64 5.64L1 10m22 4-4.64 4.36A9 9 0 0 1 3.51 15"/></svg>
+        Nuevo Diagnóstico
+      </button>
+      <button class="btn-ghost" onclick="App.goTo('home')">
+        <svg width="14" height="14" fill="none" viewBox="0 0 24 24"><path stroke="currentColor" stroke-width="2" d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+        Inicio
+      </button>
+    </div>
+  </header>
+
+  <div class="result-body">
+    <div class="result-grid" id="result-grid"></div>
+
+    <div class="explanation-section">
+      <button class="explanation-toggle" onclick="App.toggleExplanation()">
+        <svg width="16" height="16" fill="none" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="2"/><path stroke="currentColor" stroke-width="2" d="M12 16v-4m0-4h.01"/></svg>
+        ¿Cómo se llegó a esta conclusión? — Ver razonamiento del sistema experto
+        <svg id="toggle-icon" width="16" height="16" fill="none" viewBox="0 0 24 24" style="margin-left:auto"><path stroke="currentColor" stroke-width="2" d="M6 9l6 6 6-6"/></svg>
+      </button>
+      <div class="explanation-body" id="explanation-body"></div>
+    </div>
+  </div>
+</section>
+
+<script type="module">
+// ══════════════════════════════════════════════════════════════════
+// IMPORT BASE DE CONOCIMIENTOS + MOTOR DE INFERENCIA (inline)
+// Se incluyen inline porque es una SPA sin servidor
+// ══════════════════════════════════════════════════════════════════
+
+/* ─── BASE DE CONOCIMIENTOS ─── */
+const KB = {
+  sintomas: [
+    {id:'S1', nombre:'Motor no gira al accionar la llave',       categoria:'Arranque',      icono:'🔑', gravedad:'critica'},
+    {id:'S2', nombre:'Motor gira pero no enciende',              categoria:'Arranque',      icono:'🔄', gravedad:'critica'},
+    {id:'S3', nombre:'Luz Check Engine encendida',               categoria:'Electrónica',   icono:'⚠️', gravedad:'media'},
+    {id:'S4', nombre:'Humo negro por el escape',                 categoria:'Combustión',    icono:'💨', gravedad:'alta'},
+    {id:'S5', nombre:'Humo blanco o azulado por el escape',      categoria:'Combustión',    icono:'💨', gravedad:'alta'},
+    {id:'S6', nombre:'Motor se calienta excesivamente',          categoria:'Refrigeración', icono:'🌡️', gravedad:'critica'},
+    {id:'S7', nombre:'Pérdida de potencia al acelerar',          categoria:'Rendimiento',   icono:'📉', gravedad:'media'},
+    {id:'S8', nombre:'Ralentí inestable o motor se apaga solo',  categoria:'Carburación',   icono:'📳', gravedad:'alta'},
+    {id:'S9', nombre:'Consumo excesivo de gasolina',             categoria:'Combustible',   icono:'⛽', gravedad:'media'},
+    {id:'S10',nombre:'Golpeteo o traqueteo en el motor',         categoria:'Mecánica',      icono:'🔨', gravedad:'alta'},
+    {id:'S11',nombre:'Vibración excesiva del motor',             categoria:'Mecánica',      icono:'〰️', gravedad:'media'},
+    {id:'S12',nombre:'Aceite en el refrigerante o viceversa',    categoria:'Refrigeración', icono:'🫧', gravedad:'critica'},
+    {id:'S13',nombre:'Pérdida de aceite (manchas en el piso)',   categoria:'Lubricación',   icono:'🛢️', gravedad:'media'},
+    {id:'S14',nombre:'Luz de aceite encendida',                  categoria:'Lubricación',   icono:'🔴', gravedad:'critica'},
+    {id:'S15',nombre:'Ruido al frenar',                          categoria:'Frenos',        icono:'🛑', gravedad:'alta'},
+    {id:'S16',nombre:'Pedal de freno esponjoso o va al piso',    categoria:'Frenos',        icono:'🦶', gravedad:'critica'},
+    {id:'S17',nombre:'Dificultad para cambiar velocidades',      categoria:'Transmisión',   icono:'⚙️', gravedad:'media'},
+    {id:'S18',nombre:'Zumbido o chirrido en la dirección',       categoria:'Dirección',     icono:'🔊', gravedad:'media'},
+    {id:'S19',nombre:'Volante con vibración al conducir',        categoria:'Dirección',     icono:'🎯', gravedad:'media'},
+    {id:'S20',nombre:'Batería se descarga frecuentemente',       categoria:'Eléctrica',     icono:'🔋', gravedad:'alta'},
+    {id:'S21',nombre:'Luces parpadean o se apagan solas',        categoria:'Eléctrica',     icono:'💡', gravedad:'media'},
+    {id:'S22',nombre:'Olor a quemado en el habitáculo',          categoria:'Eléctrica',     icono:'🔥', gravedad:'alta'},
+    {id:'S23',nombre:'Ruido metálico al girar (clic-clic)',      categoria:'Transmisión',   icono:'🔩', gravedad:'alta'},
+    {id:'S24',nombre:'Suspensión dura o vehículo caído',         categoria:'Suspensión',    icono:'🚗', gravedad:'media'},
+    {id:'S25',nombre:'Frenos se jalan a un lado',                categoria:'Frenos',        icono:'↔️', gravedad:'alta'},
+    {id:'S26',nombre:'Olor a gasolina dentro o fuera del auto',  categoria:'Combustible',   icono:'🧪', gravedad:'alta'},
+    {id:'S27',nombre:'Motor falla o pierde cilindros (misfire)', categoria:'Encendido',     icono:'⚡', gravedad:'alta'},
+    {id:'S28',nombre:'Temperatura del motor oscila constantemente',categoria:'Refrigeración',icono:'🌡️',gravedad:'media'},
+    {id:'S29',nombre:'Aire acondicionado no enfría',             categoria:'Climatización', icono:'❄️', gravedad:'baja'},
+    {id:'S30',nombre:'Ruido de golpe al pasar topes',            categoria:'Suspensión',    icono:'💥', gravedad:'media'},
+  ],
+  causas: [
+    {id:'C1', nombre:'Batería descargada o defectuosa',          categoria:'Eléctrica',     obd:null,     costo:'$',    urgencia:'alta'},
+    {id:'C2', nombre:'Motor de arranque dañado',                 categoria:'Eléctrica',     obd:null,     costo:'$$',   urgencia:'alta'},
+    {id:'C3', nombre:'Bobina de encendido defectuosa',           categoria:'Encendido',     obd:'P0351',  costo:'$$',   urgencia:'alta'},
+    {id:'C4', nombre:'Bujías desgastadas o en mal estado',       categoria:'Encendido',     obd:'P0300',  costo:'$',    urgencia:'media'},
+    {id:'C5', nombre:'Sensor de cigüeñal (CKP) con falla',       categoria:'Sensores',      obd:'P0335',  costo:'$$',   urgencia:'alta'},
+    {id:'C6', nombre:'Sensor MAF sucio o defectuoso',            categoria:'Sensores',      obd:'P0101',  costo:'$$',   urgencia:'media'},
+    {id:'C7', nombre:'Sensor TPS (acelerador) descalibrado',     categoria:'Sensores',      obd:'P0120',  costo:'$$',   urgencia:'media'},
+    {id:'C8', nombre:'Inyectores tapados o defectuosos',         categoria:'Combustible',   obd:'P0201',  costo:'$$$',  urgencia:'alta'},
+    {id:'C9', nombre:'Bomba de gasolina débil o averiada',       categoria:'Combustible',   obd:'P0087',  costo:'$$$',  urgencia:'alta'},
+    {id:'C10',nombre:'Filtro de gasolina obstruido',             categoria:'Combustible',   obd:null,     costo:'$',    urgencia:'media'},
+    {id:'C11',nombre:'Válvula IAC (ralentí) sucia o dañada',     categoria:'Carburación',   obd:'P0505',  costo:'$$',   urgencia:'media'},
+    {id:'C12',nombre:'Fuga de vacío en el múltiple de admisión', categoria:'Mecánica',      obd:'P0171',  costo:'$$',   urgencia:'media'},
+    {id:'C13',nombre:'Catalizador obstruido o dañado',           categoria:'Emisiones',     obd:'P0420',  costo:'$$$',  urgencia:'media'},
+    {id:'C14',nombre:'Sensor de oxígeno (O2) defectuoso',        categoria:'Sensores',      obd:'P0136',  costo:'$$',   urgencia:'media'},
+    {id:'C15',nombre:'Empaque de culata dañado (junta)',         categoria:'Mecánica',      obd:null,     costo:'$$$$', urgencia:'critica'},
+    {id:'C16',nombre:'Termostato atascado o defectuoso',         categoria:'Refrigeración', obd:'P0128',  costo:'$',    urgencia:'media'},
+    {id:'C17',nombre:'Radiador obstruido o con fugas',           categoria:'Refrigeración', obd:null,     costo:'$$$',  urgencia:'alta'},
+    {id:'C18',nombre:'Bomba de agua defectuosa',                 categoria:'Refrigeración', obd:null,     costo:'$$',   urgencia:'alta'},
+    {id:'C19',nombre:'Presión de aceite baja (bomba o nivel)',   categoria:'Lubricación',   obd:null,     costo:'$$',   urgencia:'critica'},
+    {id:'C20',nombre:'Retén de válvulas o sello de aceite dañado',categoria:'Lubricación',  obd:null,     costo:'$$$',  urgencia:'media'},
+    {id:'C21',nombre:'Alternador débil o averiado',              categoria:'Eléctrica',     obd:null,     costo:'$$',   urgencia:'alta'},
+    {id:'C22',nombre:'Cable o fusible en cortocircuito',         categoria:'Eléctrica',     obd:null,     costo:'$$',   urgencia:'alta'},
+    {id:'C23',nombre:'Pastillas o discos de freno desgastados',  categoria:'Frenos',        obd:null,     costo:'$$',   urgencia:'alta'},
+    {id:'C24',nombre:'Líquido de frenos bajo o contaminado',     categoria:'Frenos',        obd:null,     costo:'$',    urgencia:'critica'},
+    {id:'C25',nombre:'Cilindro maestro de frenos dañado',        categoria:'Frenos',        obd:null,     costo:'$$$',  urgencia:'critica'},
+    {id:'C26',nombre:'Freno de mano parcialmente activado',      categoria:'Frenos',        obd:null,     costo:'$',    urgencia:'media'},
+    {id:'C27',nombre:'Junta homocinética desgastada (CV joint)', categoria:'Transmisión',   obd:null,     costo:'$$$',  urgencia:'alta'},
+    {id:'C28',nombre:'Sincronizados de caja de cambios dañados', categoria:'Transmisión',   obd:null,     costo:'$$$$', urgencia:'media'},
+    {id:'C29',nombre:'Líquido dirección hidráulica bajo',        categoria:'Dirección',     obd:null,     costo:'$',    urgencia:'media'},
+    {id:'C30',nombre:'Desbalanceo o alineación de neumáticos',   categoria:'Suspensión',    obd:null,     costo:'$',    urgencia:'media'},
+    {id:'C31',nombre:'Amortiguadores desgastados',               categoria:'Suspensión',    obd:null,     costo:'$$$',  urgencia:'media'},
+    {id:'C32',nombre:'Bujes de suspensión deteriorados',         categoria:'Suspensión',    obd:null,     costo:'$$',   urgencia:'media'},
+    {id:'C33',nombre:'Fuga en línea de combustible',             categoria:'Combustible',   obd:null,     costo:'$$',   urgencia:'critica'},
+    {id:'C34',nombre:'Cuerpo de mariposa sucio (throttle body)', categoria:'Carburación',   obd:'P2101',  costo:'$',    urgencia:'media'},
+    {id:'C35',nombre:'Árbol de levas o cadena de distribución',  categoria:'Mecánica',      obd:'P0341',  costo:'$$$$', urgencia:'critica'},
+    {id:'C36',nombre:'EGR obstruida o defectuosa',               categoria:'Emisiones',     obd:'P0401',  costo:'$$',   urgencia:'media'},
+    {id:'C37',nombre:'Gas refrigerante A/C bajo o fugado',       categoria:'Climatización', obd:null,     costo:'$$',   urgencia:'baja'},
+    {id:'C38',nombre:'Compresor de A/C dañado',                  categoria:'Climatización', obd:null,     costo:'$$$',  urgencia:'baja'},
+    {id:'C39',nombre:'Detonación por combustible de bajo octanaje',categoria:'Combustible', obd:'P0325',  costo:'$',    urgencia:'media'},
+    {id:'C40',nombre:'ECU o módulo de control con falla',        categoria:'Electrónica',   obd:null,     costo:'$$$$', urgencia:'alta'},
+  ],
+  preguntas: [
+    {id:'Q1', texto:'¿Las luces del tablero encienden al girar la llave a ACC?',           tipo:'si_no'},
+    {id:'Q2', texto:'¿El motor intenta arrancar (se escucha girar) pero no prende?',       tipo:'si_no'},
+    {id:'Q3', texto:'¿Solo se escucha un "clic" simple al intentar arrancar?',             tipo:'si_no'},
+    {id:'Q4', texto:'¿La batería tiene más de 3 años de uso?',                            tipo:'si_no'},
+    {id:'Q5', texto:'¿El humo negro aparece principalmente al acelerar fuerte?',           tipo:'si_no'},
+    {id:'Q6', texto:'¿El humo blanco aparece solo al arrancar en frío y luego desaparece?',tipo:'si_no'},
+    {id:'Q7', texto:'¿El nivel de refrigerante baja constantemente sin fuga visible?',     tipo:'si_no'},
+    {id:'Q8', texto:'¿El aceite del motor tiene apariencia lechosa (mezclado con agua)?',  tipo:'si_no'},
+    {id:'Q9', texto:'¿El indicador de temperatura llega a la zona roja?',                  tipo:'si_no'},
+    {id:'Q10',texto:'¿El sobrecalentamiento ocurre solo en tráfico lento o parado?',       tipo:'si_no'},
+    {id:'Q11',texto:'¿La pérdida de potencia es constante, intermitente o al acelerar?',   tipo:'opciones', opciones:['Constante','Intermitente','Solo al acelerar fuerte']},
+    {id:'Q12',texto:'¿El ralentí inestable mejora cuando el motor alcanza temperatura?',   tipo:'si_no'},
+    {id:'Q13',texto:'¿El motor falla o vacila solo a cierta velocidad o RPM específica?',  tipo:'si_no'},
+    {id:'Q14',texto:'¿El golpeteo metálico aumenta con las RPM del motor?',                tipo:'si_no'},
+    {id:'Q15',texto:'¿El golpeteo disminuye o desaparece cuando el motor calienta bien?',  tipo:'si_no'},
+    {id:'Q16',texto:'¿Cuándo fue el último cambio de bujías?',                            tipo:'opciones', opciones:['Menos de 1 año','1 a 3 años','Más de 3 años','No lo sé']},
+    {id:'Q17',texto:'¿La luz Check Engine PARPADEA (no está fija)?',                      tipo:'si_no'},
+    {id:'Q18',texto:'¿El consumo de gasolina aumentó notoriamente de forma reciente?',     tipo:'si_no'},
+    {id:'Q19',texto:'¿Hay olor a gasolina dentro del vehículo o al abrir el cofre?',      tipo:'si_no'},
+    {id:'Q20',texto:'¿El ruido al frenar es un chirrido metálico agudo y constante?',     tipo:'si_no'},
+    {id:'Q21',texto:'¿El pedal de freno se siente blando o cede mucho al primer toque?',  tipo:'si_no'},
+    {id:'Q22',texto:'¿El vehículo jala claramente hacia un lado al frenar?',               tipo:'si_no'},
+    {id:'Q23',texto:'¿La dificultad es específicamente al meter primera o reversa?',       tipo:'si_no'},
+    {id:'Q24',texto:'¿La vibración del volante ocurre a velocidades altas (>80 km/h)?',   tipo:'si_no'},
+    {id:'Q25',texto:'¿La batería amanece descargada sin dejar luces o accesorios encendidos?',tipo:'si_no'},
+    {id:'Q26',texto:'¿Las luces del tablero parpadean con el motor ya encendido?',         tipo:'si_no'},
+    {id:'Q27',texto:'¿El A/C emite ruido de golpe o traqueteo al activarse?',             tipo:'si_no'},
+    {id:'Q28',texto:'¿El humo azulado es más notorio al frenar con el motor (motor brake)?',tipo:'si_no'},
+    {id:'Q29',texto:'¿El vehículo tuvo mantenimiento en los últimos 6 meses?',             tipo:'si_no'},
+    {id:'Q30',texto:'¿El problema apareció después de lluvia intensa o cruce de agua?',    tipo:'si_no'},
+  ],
+  reglas: [
+    {id:'R1', condiciones:[{t:'s',id:'S1'},{t:'q',id:'Q1',v:'no'},{t:'q',id:'Q3',v:'no'}],causa:'C1',certeza:90},
+    {id:'R2', condiciones:[{t:'s',id:'S1'},{t:'q',id:'Q3',v:'si'}],                        causa:'C2',certeza:85},
+    {id:'R3', condiciones:[{t:'s',id:'S1'},{t:'q',id:'Q4',v:'si'}],                        causa:'C1',certeza:75},
+    {id:'R4', condiciones:[{t:'s',id:'S2'},{t:'q',id:'Q17',v:'si'}],                       causa:'C5',certeza:88},
+    {id:'R5', condiciones:[{t:'s',id:'S2'},{t:'q',id:'Q2',v:'si'},{t:'q',id:'Q30',v:'si'}],causa:'C3',certeza:70},
+    {id:'R6', condiciones:[{t:'s',id:'S2'},{t:'s',id:'S8'}],                               causa:'C9',certeza:72},
+    {id:'R7', condiciones:[{t:'s',id:'S2'},{t:'s',id:'S26'}],                              causa:'C33',certeza:80},
+    {id:'R8', condiciones:[{t:'s',id:'S4'},{t:'q',id:'Q5',v:'si'}],                        causa:'C8',certeza:82},
+    {id:'R9', condiciones:[{t:'s',id:'S4'},{t:'s',id:'S9'}],                               causa:'C6',certeza:78},
+    {id:'R10',condiciones:[{t:'s',id:'S4'},{t:'s',id:'S3'}],                               causa:'C14',certeza:75},
+    {id:'R11',condiciones:[{t:'s',id:'S5'},{t:'q',id:'Q6',v:'no'}],                        causa:'C15',certeza:85},
+    {id:'R12',condiciones:[{t:'s',id:'S5'},{t:'q',id:'Q28',v:'si'}],                       causa:'C20',certeza:80},
+    {id:'R13',condiciones:[{t:'s',id:'S5'},{t:'q',id:'Q7',v:'si'},{t:'q',id:'Q8',v:'si'}], causa:'C15',certeza:95},
+    {id:'R14',condiciones:[{t:'s',id:'S6'},{t:'q',id:'Q9',v:'si'},{t:'q',id:'Q8',v:'si'}], causa:'C15',certeza:90},
+    {id:'R15',condiciones:[{t:'s',id:'S6'},{t:'q',id:'Q10',v:'si'}],                       causa:'C17',certeza:80},
+    {id:'R16',condiciones:[{t:'s',id:'S6'},{t:'s',id:'S28'}],                              causa:'C16',certeza:82},
+    {id:'R17',condiciones:[{t:'s',id:'S6'},{t:'q',id:'Q10',v:'no'}],                       causa:'C18',certeza:75},
+    {id:'R18',condiciones:[{t:'s',id:'S6'},{t:'s',id:'S12'}],                              causa:'C15',certeza:92},
+    {id:'R19',condiciones:[{t:'s',id:'S7'},{t:'s',id:'S3'}],                               causa:'C13',certeza:78},
+    {id:'R20',condiciones:[{t:'s',id:'S7'},{t:'s',id:'S4'}],                               causa:'C8',certeza:80},
+    {id:'R21',condiciones:[{t:'s',id:'S7'},{t:'s',id:'S8'}],                               causa:'C34',certeza:72},
+    {id:'R22',condiciones:[{t:'s',id:'S7'},{t:'q',id:'Q11',v:'Solo al acelerar fuerte'}],  causa:'C9',certeza:76},
+    {id:'R23',condiciones:[{t:'s',id:'S8'},{t:'q',id:'Q12',v:'si'}],                       causa:'C11',certeza:82},
+    {id:'R24',condiciones:[{t:'s',id:'S8'},{t:'q',id:'Q12',v:'no'}],                       causa:'C12',certeza:78},
+    {id:'R25',condiciones:[{t:'s',id:'S8'},{t:'s',id:'S27'}],                              causa:'C4',certeza:85},
+    {id:'R26',condiciones:[{t:'s',id:'S27'},{t:'q',id:'Q17',v:'si'}],                      causa:'C3',certeza:88},
+    {id:'R27',condiciones:[{t:'s',id:'S27'},{t:'q',id:'Q16',v:'Más de 3 años'}],           causa:'C4',certeza:90},
+    {id:'R28',condiciones:[{t:'s',id:'S27'},{t:'s',id:'S11'}],                             causa:'C4',certeza:80},
+    {id:'R29',condiciones:[{t:'s',id:'S27'},{t:'q',id:'Q13',v:'si'}],                      causa:'C7',certeza:75},
+    {id:'R30',condiciones:[{t:'s',id:'S10'},{t:'q',id:'Q14',v:'si'},{t:'q',id:'Q15',v:'no'}],causa:'C19',certeza:88},
+    {id:'R31',condiciones:[{t:'s',id:'S10'},{t:'q',id:'Q15',v:'si'}],                      causa:'C39',certeza:82},
+    {id:'R32',condiciones:[{t:'s',id:'S10'},{t:'s',id:'S14'}],                             causa:'C19',certeza:92},
+    {id:'R33',condiciones:[{t:'s',id:'S10'},{t:'s',id:'S3'}],                              causa:'C35',certeza:80},
+    {id:'R34',condiciones:[{t:'s',id:'S13'},{t:'s',id:'S5'}],                              causa:'C20',certeza:82},
+    {id:'R35',condiciones:[{t:'s',id:'S14'},{t:'q',id:'Q14',v:'si'}],                      causa:'C19',certeza:90},
+    {id:'R36',condiciones:[{t:'s',id:'S20'},{t:'q',id:'Q25',v:'si'}],                      causa:'C22',certeza:82},
+    {id:'R37',condiciones:[{t:'s',id:'S20'},{t:'q',id:'Q26',v:'si'}],                      causa:'C21',certeza:85},
+    {id:'R38',condiciones:[{t:'s',id:'S21'},{t:'s',id:'S20'}],                             causa:'C21',certeza:80},
+    {id:'R39',condiciones:[{t:'s',id:'S22'}],                                              causa:'C22',certeza:78},
+    {id:'R40',condiciones:[{t:'s',id:'S15'},{t:'q',id:'Q20',v:'si'}],                      causa:'C23',certeza:90},
+    {id:'R41',condiciones:[{t:'s',id:'S16'},{t:'q',id:'Q21',v:'si'}],                      causa:'C25',certeza:88},
+    {id:'R42',condiciones:[{t:'s',id:'S16'},{t:'q',id:'Q21',v:'no'}],                      causa:'C24',certeza:85},
+    {id:'R43',condiciones:[{t:'s',id:'S25'},{t:'q',id:'Q22',v:'si'}],                      causa:'C26',certeza:70},
+    {id:'R44',condiciones:[{t:'s',id:'S25'},{t:'s',id:'S15'}],                             causa:'C23',certeza:82},
+    {id:'R45',condiciones:[{t:'s',id:'S23'}],                                              causa:'C27',certeza:88},
+    {id:'R46',condiciones:[{t:'s',id:'S17'},{t:'q',id:'Q23',v:'si'}],                      causa:'C28',certeza:80},
+    {id:'R47',condiciones:[{t:'s',id:'S19'},{t:'q',id:'Q24',v:'si'}],                      causa:'C30',certeza:85},
+    {id:'R48',condiciones:[{t:'s',id:'S24'},{t:'s',id:'S30'}],                             causa:'C31',certeza:83},
+    {id:'R49',condiciones:[{t:'s',id:'S30'}],                                              causa:'C32',certeza:75},
+    {id:'R50',condiciones:[{t:'s',id:'S18'}],                                              causa:'C29',certeza:78},
+    {id:'R51',condiciones:[{t:'s',id:'S9'},{t:'q',id:'Q18',v:'si'}],                       causa:'C6',certeza:76},
+    {id:'R52',condiciones:[{t:'s',id:'S26'},{t:'q',id:'Q19',v:'si'}],                      causa:'C33',certeza:88},
+    {id:'R53',condiciones:[{t:'s',id:'S29'},{t:'q',id:'Q27',v:'si'}],                      causa:'C38',certeza:82},
+    {id:'R54',condiciones:[{t:'s',id:'S29'},{t:'q',id:'Q27',v:'no'}],                      causa:'C37',certeza:80},
+  ],
+  pesos: {
+    'C1':{'S1':40,'S20':20,'S21':15},'C2':{'S1':40,'S10':10},'C3':{'S27':35,'S2':20,'S11':15},
+    'C4':{'S27':30,'S8':20,'S11':15,'S7':10},'C5':{'S2':40,'S3':20},'C6':{'S4':25,'S9':25,'S7':15,'S3':10},
+    'C7':{'S8':20,'S7':20,'S3':15},'C8':{'S4':30,'S7':25,'S8':15,'S9':10},'C9':{'S2':25,'S7':30,'S8':20},
+    'C10':{'S7':20,'S9':20},'C11':{'S8':35,'S7':15},'C12':{'S8':25,'S7':20,'S11':15},
+    'C13':{'S7':30,'S3':25},'C14':{'S3':25,'S4':20,'S9':15},'C15':{'S5':35,'S6':30,'S12':40},
+    'C16':{'S28':40,'S6':25},'C17':{'S6':35,'S28':20},'C18':{'S6':35},'C19':{'S14':45,'S10':30},
+    'C20':{'S5':30,'S13':25},'C21':{'S20':35,'S21':25},'C22':{'S22':40,'S20':20},
+    'C23':{'S15':40,'S25':25},'C24':{'S16':35},'C25':{'S16':40},'C26':{'S25':30},
+    'C27':{'S23':45},'C28':{'S17':40},'C29':{'S18':40},'C30':{'S19':35},
+    'C31':{'S24':30,'S30':30},'C32':{'S30':35,'S24':20},'C33':{'S26':45,'S2':15},
+    'C34':{'S8':25,'S7':20},'C35':{'S10':30,'S3':20},'C36':{'S3':20,'S7':15},
+    'C37':{'S29':45},'C38':{'S29':40},'C39':{'S10':30,'S3':15},'C40':{'S3':20,'S8':15,'S2':15},
+  },
+  recomendaciones: {
+    'C1':'Verificar voltaje de batería (debe ser ≥12.4V en reposo). Si es menor, cargar o reemplazar. Revisar bornes por corrosión y limpiarlos con agua con bicarbonato.',
+    'C2':'Verificar que llegue corriente al motor de arranque con multímetro. Si el solenoide hace clic pero no gira, el motor de arranque está dañado.',
+    'C3':'Medir resistencia de bobinas (primario: 0.5-2 Ω, secundario: 6,000-30,000 Ω). Fuera de rango: reemplazar. Verificar cables de bujía también.',
+    'C4':'Inspeccionar bujías: electrodos quemados, depósitos negros, aceite o gap incorrecto. Reemplazar según especificación del fabricante (típicamente cada 30,000-40,000 km).',
+    'C5':'Leer código con escáner OBD-II (P0335). Verificar señal con osciloscopio (AC entre 0.2-0.5V). Revisar reluctor por dientes rotos o suciedad.',
+    'C6':'Limpiar sensor MAF con limpiador específico (no usar limpiador general). Si el problema persiste después de la limpieza, reemplazar el sensor.',
+    'C7':'Verificar voltaje del TPS: 0.5V en ralentí, 4.5V a plena apertura. Calibrar mediante procedimiento de la ECU o reemplazar si está fuera de rango.',
+    'C8':'Hacer prueba de caída de presión en cada inyector. Servicio de limpieza ultrasónica o en banco. Si hay falla eléctrica (resistencia incorrecta), reemplazar.',
+    'C9':'Medir presión de combustible con manómetro: mínimo 40-60 PSI (según vehículo). Si cae bajo en aceleración, la bomba está débil. Verificar también el regulador de presión.',
+    'C10':'Reemplazar el filtro de combustible. Es mantenimiento básico cada 30,000-50,000 km. Un filtro obstruido restringe el flujo y puede dañar la bomba.',
+    'C11':'Desmontar y limpiar la válvula IAC con limpiador de carburador. Verificar que responda a comandos de la ECU con escáner en modo de datos en vivo.',
+    'C12':'Buscar fugas de vacío con humo diagnóstico o spray de propano con el motor encendido. Revisar mangueras, empaques del múltiple y junta del cuerpo de mariposa.',
+    'C13':'Verificar contrapresión del escape con manómetro en boquilla de O2 (máx 1.5 PSI a 2,500 RPM). Si supera ese valor, el catalizador está obstruido.',
+    'C14':'Medir voltaje del sensor O2 con escáner: debe oscilar entre 0.1V y 0.9V en lazo cerrado. Si la señal es fija, el sensor no responde y debe reemplazarse.',
+    'C15':'URGENTE: Realizar prueba de presión de cilindros y prueba de combustión en refrigerante. La junta de culata dañada puede destruir el motor si no se repara a tiempo.',
+    'C16':'Probar apertura del termostato en agua caliente: debe abrir entre 82-95°C. Un termostato que no abre causa sobrecalentamiento; uno que no cierra causa bajo rendimiento.',
+    'C17':'Inspeccionar aletas del radiador por obstrucción (hojas, insectos) y mangueras por grietas o ablandamiento. Realizar prueba de presión del sistema de enfriamiento.',
+    'C18':'Verificar que la polea de la bomba de agua no tenga juego y que gire correctamente. Revisar la zona de sellado por humedad o manchas de refrigerante.',
+    'C19':'URGENTE: Verificar nivel de aceite. Si está correcto, medir presión de aceite con manómetro mecánico (mín 10 PSI en ralentí, 40+ PSI a 2,500 RPM). No operar el motor con presión baja.',
+    'C20':'El consumo de aceite constante indica sellos de válvulas desgastados o anillos de pistón. Requiere rectificación de motor. Documentar consumo (ml cada 1,000 km).',
+    'C21':'Medir voltaje de carga del alternador con motor encendido: debe estar entre 13.8V y 14.8V. Si es menor de 13.5V, el alternador no está cargando correctamente.',
+    'C22':'Revisar todos los fusibles con multímetro. Buscar cables con aislante derretido o ennegrecido. Medir consumo de corriente en reposo (no debe superar 50mA).',
+    'C23':'Inspeccionar espesor de pastillas (mínimo 3mm). Si hay chirrido constante o rayado en discos, reemplazar pastillas y rectificar o reemplazar discos.',
+    'C24':'Verificar nivel en depósito de frenos. Si está bajo, revisar fugas en mangueras, calipers y cilindro maestro. Cambiar líquido si está oscuro o tiene más de 2 años.',
+    'C25':'El cilindro maestro tiene fuga interna si el pedal baja lentamente al mantener presión. Reemplazar el kit de sellos o la unidad completa. Sangrar el sistema después.',
+    'C26':'Asegurarse de que el freno de mano esté completamente soltado. Si el cable no regresa, ajustarlo o lubricarlo. El calor en las ruedas traseras confirma que estaba activo.',
+    'C27':'Inspeccionar el fuelle de la junta homocinética por roturas. Sin fuelle, la grasa se pierde y la junta se destruye. Reemplazar la junta completa o el semieje.',
+    'C28':'Revisar nivel y condición del aceite de la caja de cambios. Si está negro o con partículas metálicas, cambiarlo. La dificultad persistente requiere revisión interna.',
+    'C29':'Verificar nivel de líquido de dirección hidráulica en el depósito. Si está bajo, revisar mangueras de alta presión, bomba y cremallera por fugas.',
+    'C30':'Realizar balanceo y alineación de las cuatro ruedas en taller con equipo computarizado. Inspeccionar desgaste irregular de neumáticos que indica problema previo.',
+    'C31':'Prueba de rebote: presionar cada esquina del vehículo y soltar. Si rebota más de una vez, el amortiguador está gastado. Reemplazar en pares (izquierdo y derecho juntos).',
+    'C32':'Inspeccionar visualmente los bujes por grietas, deformación o separación del metal. El sonido de golpe al pasar topes es diagnóstico claro de deterioro avanzado.',
+    'C33':'URGENTE: No operar el vehículo. Una fuga de gasolina es riesgo de incendio. Inspeccionar toda la línea de combustible, conexiones y depósito. Reparar antes de usar.',
+    'C34':'Limpiar el cuerpo de mariposa con limpiador específico y un trapo. Después de la limpieza puede ser necesario recalibrar el TPS o reiniciar la ECU.',
+    'C35':'Verificar tensión de la cadena o correa de distribución. Si hay ruido metálico al arrancar (traqueteo), puede haberse saltado un diente. Requiere revisión inmediata.',
+    'C36':'Inspeccionar el pasaje de gases del EGR por obstrucción de carbonilla. Limpiar con desengrasante o reemplazar la válvula si no responde a comandos eléctricos.',
+    'C37':'Realizar prueba de presión del sistema A/C con manómetros de alta y baja. Si el lado bajo está muy bajo, el refrigerante se ha fugado. Localizar y reparar la fuga primero.',
+    'C38':'Verificar si el embrague magnético del compresor se activa al encender el A/C (debe escucharse un clic). Si hay ruido de traqueteo, el compresor tiene daño interno.',
+    'C39':'Cambiar a combustible de mayor octanaje (92 o más). Si el golpeteo persiste, verificar avance de encendido y sensor de detonación (knock sensor, P0325).',
+    'C40':'Leer todos los códigos de falla con escáner profesional. Verificar alimentación (12V) y tierra del módulo antes de reemplazar. La ECU rara vez falla sin causa eléctrica previa.',
+  }
+};
+KB.categorias = [...new Set(KB.sintomas.map(s=>s.categoria))];
+
+/* ─── MOTOR DE INFERENCIA ─── */
+class InferenceEngine {
+  constructor() { this.reset(); }
+
+  reset() {
+    this.sintomasSeleccionados = new Set();
+    this.respuestas = {};
+    this.scores = {};
+    this.reglasDisparadas = [];
+    this.preguntasRealizadas = new Set();
+    this.trazabilidad = [];
+  }
+
+  cargarSintomas(ids) {
+    this.sintomasSeleccionados = new Set(ids);
+    KB.causas.forEach(c=>{ this.scores[c.id]=0; });
+    ids.forEach(sid=>{
+      Object.entries(KB.pesos).forEach(([cId,pesos])=>{
+        if(pesos[sid]) {
+          this.scores[cId]=(this.scores[cId]||0)+pesos[sid];
+          this.trazabilidad.push({tipo:'sintoma',sid,cId,puntos:pesos[sid]});
+        }
+      });
+    });
+  }
+
+  evaluarReglas() {
+    this.reglasDisparadas = [];
+    KB.reglas.forEach(regla=>{
+      const sinReq = regla.condiciones.filter(c=>c.t==='s');
+      const qReq   = regla.condiciones.filter(c=>c.t==='q');
+      const todosSint = sinReq.every(c=>this.sintomasSeleccionados.has(c.id));
+      if(!todosSint) return;
+      const qCumplidas = qReq.filter(c=>{
+        const r=this.respuestas[c.id];
+        return r!==undefined&&(r===c.v||(c.v==='si'&&r===true)||(c.v==='no'&&r===false));
+      }).length;
+      let aplica=false, certeza=0;
+      if(qReq.length===0){ aplica=true; certeza=regla.certeza; }
+      else if(qCumplidas===qReq.length){ aplica=true; certeza=regla.certeza; }
+      else if(qCumplidas>0){ aplica=true; certeza=Math.round(regla.certeza*(qCumplidas/qReq.length)*0.7); }
+      if(aplica){
+        const bonus=certeza*0.5;
+        this.scores[regla.causa]=Math.min(100,(this.scores[regla.causa]||0)+bonus);
+        if(!this.reglasDisparadas.find(r=>r.id===regla.id)){
+          this.reglasDisparadas.push({...regla,certezaObtenida:certeza});
+          this.trazabilidad.push({tipo:'regla',reglaId:regla.id,causa:regla.causa,certeza,bonus});
+        }
+      }
+    });
+  }
+
+  seleccionarPregunta() {
+    const candidatas = Object.entries(this.scores)
+      .filter(([,v])=>v>15).sort((a,b)=>b[1]-a[1]).slice(0,6).map(([id])=>id);
+    if(!candidatas.length) return null;
+    const util=new Map();
+    KB.reglas.forEach(r=>{
+      if(!candidatas.includes(r.causa)) return;
+      r.condiciones.filter(c=>c.t==='q'&&!this.preguntasRealizadas.has(c.id)).forEach(c=>{
+        const p=KB.preguntas.find(p=>p.id===c.id); if(!p) return;
+        const u=KB.reglas.filter(r2=>candidatas.includes(r2.causa)&&r2.condiciones.some(c2=>c2.t==='q'&&c2.id===c.id)).length;
+        if(!util.has(c.id)||util.get(c.id).u<u) util.set(c.id,{p,u});
+      });
+    });
+    if(!util.size) return null;
+    return [...util.entries()].sort((a,b)=>b[1].u-a[1].u)[0][1].p;
+  }
+
+  responderPregunta(qId,val) {
+    this.respuestas[qId]=val;
+    this.preguntasRealizadas.add(qId);
+    this.trazabilidad.push({tipo:'pregunta',qId,val});
+    this.evaluarReglas();
+  }
+
+  necesitaMasPreguntas() {
+    const top=this.getTopCausas(1);
+    if(top.length&&top[0].score>=90) return false;
+    return this.seleccionarPregunta()!==null;
+  }
+
+  getTopCausas(n=3) {
+    return Object.entries(this.scores)
+      .filter(([,v])=>v>0).sort((a,b)=>b[1]-a[1]).slice(0,n)
+      .map(([cId,score])=>{
+        const c=KB.causas.find(x=>x.id===cId);
+        return {...c,score,porcentaje:Math.min(99,Math.round(score)),
+          reglas:this.reglasDisparadas.filter(r=>r.causa===cId),
+          recomendacion:KB.recomendaciones[cId]||'Consultar con un técnico especializado.'};
+      });
+  }
+
+  generarDiagnostico() {
+    this.evaluarReglas();
+    return {
+      top3: this.getTopCausas(3),
+      sintomasUsados:[...this.sintomasSeleccionados].map(id=>KB.sintomas.find(s=>s.id===id)).filter(Boolean),
+      preguntasRealizadas:[...this.preguntasRealizadas].map(id=>({
+        pregunta:KB.preguntas.find(q=>q.id===id), respuesta:this.respuestas[id]
+      })),
+      reglasDisparadas:this.reglasDisparadas,
+      trazabilidad:this.trazabilidad,
+    };
+  }
+}
+
+/* ─── CONTROLADOR PRINCIPAL ─── */
+const engine = new InferenceEngine();
+let currentCat = 'Todos';
+let questionQueue = [];
+let questionsAnswered = 0;
+let ringChart = null;
+let barChart  = null;
+
+const App = {
+  goTo(screen) {
+    document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+    document.getElementById('screen-'+screen).classList.add('active');
+  },
+
+  /* ── Pantalla diagnóstico ── */
+  initDiag() {
+    this.renderCatTabs();
+    this.renderSymptoms();
+  },
+
+  renderCatTabs() {
+    const container = document.getElementById('cat-tabs');
+    const cats = ['Todos', ...KB.categorias];
+    container.innerHTML = cats.map(c=>`
+      <div class="cat-tab ${c===currentCat?'active':''}" onclick="App.filterCat('${c}')">${c}</div>
+    `).join('');
+  },
+
+  filterCat(cat) {
+    currentCat = cat;
+    this.renderCatTabs();
+    this.renderSymptoms();
+  },
+
+  filterSymptoms(query) {
+    this.renderSymptoms(query);
+  },
+
+  renderSymptoms(query='') {
+    const q = query.toLowerCase().trim();
+    const list = document.getElementById('symptoms-list');
+    const filtered = KB.sintomas.filter(s=>{
+      const matchCat = currentCat==='Todos' || s.categoria===currentCat;
+      const matchQ   = !q || s.nombre.toLowerCase().includes(q) || s.categoria.toLowerCase().includes(q);
+      return matchCat && matchQ;
+    });
+
+    if(!filtered.length){
+      list.innerHTML='<div class="no-results">No se encontraron síntomas</div>';
+      return;
+    }
+
+    list.innerHTML = filtered.map(s=>{
+      const sel = engine.sintomasSeleccionados.has(s.id);
+      return `
+        <div class="symptom-item ${sel?'selected':''}" onclick="App.toggleSymptom('${s.id}')" id="si-${s.id}">
+          <div class="symptom-check"><span class="symptom-check-inner">✓</span></div>
+          <div class="symptom-info">
+            <div class="symptom-name">${s.icono} ${s.nombre}</div>
+          </div>
+          <div class="severity-dot ${s.gravedad}"></div>
+        </div>`;
+    }).join('');
+  },
+
+  toggleSymptom(id) {
+    if(engine.sintomasSeleccionados.has(id)){
+      engine.sintomasSeleccionados.delete(id);
+    } else {
+      engine.sintomasSeleccionados.add(id);
+    }
+    this.renderSymptoms(document.getElementById('search-input').value);
+    this.updateSummary();
+    this.updateProgress();
+  },
+
+  updateSummary() {
+    const count = engine.sintomasSeleccionados.size;
+    const summary = document.getElementById('selected-summary');
+    const hero    = document.getElementById('center-hero');
+    const chips   = document.getElementById('selected-chips');
+    const btn     = document.getElementById('btn-diagnose');
+
+    if(!count){
+      summary.classList.remove('visible');
+      hero.style.display='block';
+      return;
+    }
+    hero.style.display='none';
+    summary.classList.add('visible');
+
+    chips.innerHTML = [...engine.sintomasSeleccionados].map(id=>{
+      const s=KB.sintomas.find(x=>x.id===id);
+      return `<div class="chip">${s.icono} ${s.nombre}<span class="chip-remove" onclick="App.toggleSymptom('${id}')">×</span></div>`;
+    }).join('');
+
+    btn.disabled = count===0;
+  },
+
+  updateProgress() {
+    const count = engine.sintomasSeleccionados.size;
+    const pct = Math.min(100, count*15);
+    document.getElementById('progress-bar').style.width = pct+'%';
+    document.getElementById('progress-pct').textContent = pct+'%';
+
+    const hist = document.getElementById('history-list');
+    if(!count){ hist.innerHTML='<div class="no-results" style="padding-top:1rem">Aún no hay síntomas seleccionados</div>'; return; }
+
+    hist.innerHTML = [...engine.sintomasSeleccionados].map(id=>{
+      const s=KB.sintomas.find(x=>x.id===id);
+      const colors={'critica':'var(--red)','alta':'var(--yellow)','media':'var(--blue-light)','baja':'var(--green)'};
+      return `<div class="history-item" style="border-color:${colors[s.gravedad]||'var(--blue)'}">
+        <div class="history-icon">${s.icono}</div>
+        <div class="history-text"><strong>${s.nombre}</strong>${s.categoria} · ${s.gravedad.toUpperCase()}</div>
+      </div>`;
+    }).join('');
+  },
+
+  resetDiag() {
+    engine.reset();
+    questionsAnswered=0;
+    questionQueue=[];
+    currentCat='Todos';
+    document.getElementById('search-input').value='';
+    document.getElementById('center-hero').style.display='block';
+    document.getElementById('selected-summary').classList.remove('visible');
+    document.getElementById('progress-bar').style.width='0%';
+    document.getElementById('progress-pct').textContent='0%';
+    document.getElementById('history-list').innerHTML='<div class="no-results" style="padding-top:1rem">Aún no hay síntomas seleccionados</div>';
+    this.renderCatTabs();
+    this.renderSymptoms();
+  },
+
+  /* ── Inicio diagnóstico ── */
+  startDiagnosis() {
+    const ids = [...engine.sintomasSeleccionados];
+    engine.cargarSintomas(ids);
+    engine.evaluarReglas();
+    questionsAnswered = 0;
+    this.askNextQuestion();
+  },
+
+  askNextQuestion() {
+    const pregunta = engine.seleccionarPregunta();
+    if(!pregunta || !engine.necesitaMasPreguntas()){
+      this.showResults();
+      return;
+    }
+    this.showModal(pregunta);
+  },
+
+  showModal(pregunta) {
+    document.getElementById('modal-question-text').textContent = pregunta.texto;
+    const optEl = document.getElementById('modal-options');
+
+    const totalEstimado = Math.min(5, engine.sintomasSeleccionados.size*2);
+    const dotsEl = document.getElementById('modal-dots');
+    dotsEl.innerHTML = Array.from({length:totalEstimado},(_,i)=>
+      `<div class="modal-dot ${i<questionsAnswered?'done':i===questionsAnswered?'active':''}"></div>`
+    ).join('');
+
+    if(pregunta.tipo==='si_no'){
+      optEl.innerHTML = `
+        <button class="modal-option" onclick="App.answerQuestion('${pregunta.id}','si')">
+          <div class="modal-option-icon">✅</div> Sí
+        </button>
+        <button class="modal-option" onclick="App.answerQuestion('${pregunta.id}','no')">
+          <div class="modal-option-icon">❌</div> No
+        </button>`;
+    } else {
+      optEl.innerHTML = pregunta.opciones.map(op=>`
+        <button class="modal-option" onclick="App.answerQuestion('${pregunta.id}','${op}')">
+          <div class="modal-option-icon">▶</div> ${op}
+        </button>`).join('');
+    }
+
+    document.getElementById('modal-questions').classList.add('open');
+  },
+
+  answerQuestion(qId, val) {
+    document.getElementById('modal-questions').classList.remove('open');
+    engine.responderPregunta(qId, val);
+    questionsAnswered++;
+
+    // Update progress bar
+    const pct = Math.min(100, (engine.sintomasSeleccionados.size*15) + (questionsAnswered*10));
+    document.getElementById('progress-bar').style.width = pct+'%';
+    document.getElementById('progress-pct').textContent = pct+'%';
+
+    setTimeout(()=>this.askNextQuestion(), 200);
+  },
+
+  /* ── Resultados ── */
+  showResults() {
+    const diag = engine.generarDiagnostico();
+    this.goTo('result');
+    this.renderResults(diag);
+  },
+
+  renderResults(diag) {
+    const {top3, sintomasUsados, preguntasRealizadas, trazabilidad} = diag;
+
+    if(!top3.length){
+      document.getElementById('result-grid').innerHTML=`
+        <div style="padding:2rem;color:var(--text-muted);text-align:center;grid-column:1/-1">
+          No se encontraron causas probables con los síntomas indicados.<br>
+          Intenta seleccionar más síntomas o consulta a un mecánico.
+        </div>`;
+      return;
+    }
+
+    const principal = top3[0];
+    const secundarios = top3.slice(1);
+
+    // Colores de barras alternas
+    const barColors = ['#3B82F6','#06B6D4','#8B5CF6'];
+
+    // ── Renderizar ring chart (donut) ──
+    document.getElementById('result-grid').innerHTML = `
+      <div>
+        <!-- Diagnóstico principal -->
+        <div class="diagnosis-main" id="diag-main-card">
+          <div class="diagnosis-label">
+            <span style="width:8px;height:8px;border-radius:50%;background:var(--green);display:inline-block"></span>
+            Diagnóstico Principal
+          </div>
+          <div class="confidence-ring">
+            <div class="ring-chart">
+              <canvas id="ringCanvas" width="100" height="100"></canvas>
+              <div class="ring-text">
+                <span class="ring-pct" id="ring-pct-text">${principal.porcentaje}%</span>
+                <span class="ring-sub">certeza</span>
+              </div>
+            </div>
+            <div>
+              <div class="diagnosis-name">${principal.nombre}</div>
+              <div class="diagnosis-cat">📂 ${principal.categoria}</div>
+            </div>
+          </div>
+
+          <div class="diagnosis-desc">${principal.recomendacion}</div>
+
+          <div class="info-grid">
+            <div class="info-card">
+              <div class="info-card-label">Urgencia de atención</div>
+              <div class="info-card-value">
+                <span class="urgency-badge ${principal.urgencia}">${principal.urgencia.toUpperCase()}</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Sidebar -->
+      <div class="result-sidebar">
+
+        <!-- Top 3 alternativas -->
+        <div class="sidebar-card">
+          <div class="sidebar-card-header">📊 Top 3 Diagnósticos más probables</div>
+          ${top3.map((c,i)=>`
+            <div class="alt-diagnosis">
+              <div class="alt-rank">${i+1}</div>
+              <div class="alt-info">
+                <div class="alt-name">${c.nombre}</div>
+                <div class="alt-bar-wrap">
+                  <div class="alt-bar-fill" style="width:0%;background:${barColors[i]}" data-target="${c.porcentaje}"></div>
+                </div>
+              </div>
+              <div class="alt-pct">${c.porcentaje}%</div>
+            </div>`).join('')}
+        </div>
+
+        <!-- Gráfico de barras -->
+        <div class="sidebar-card">
+          <div class="sidebar-card-header">📈 Comparativa de Certeza</div>
+          <div class="chart-wrap">
+            <canvas id="barCanvas"></canvas>
+          </div>
+        </div>
+
+        <!-- Síntomas y preguntas usadas -->
+        <div class="sidebar-card">
+          <div class="sidebar-card-header">🔍 Evidencia utilizada</div>
+          <div style="padding:1rem 1.2rem">
+            <div style="font-size:0.75rem;color:var(--text-dim);margin-bottom:8px;text-transform:uppercase;letter-spacing:0.08em">Síntomas</div>
+            <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:1rem">
+              ${sintomasUsados.map(s=>`<span class="chip" style="font-size:0.75rem;padding:4px 10px">${s.icono} ${s.nombre}</span>`).join('')}
+            </div>
+            ${preguntasRealizadas.length?`
+            <div style="font-size:0.75rem;color:var(--text-dim);margin-bottom:8px;text-transform:uppercase;letter-spacing:0.08em">Preguntas realizadas</div>
+            ${preguntasRealizadas.map(({pregunta,respuesta})=>pregunta?`
+              <div style="font-size:0.8rem;color:var(--text-muted);padding:4px 0;border-bottom:1px solid var(--border)">
+                <span style="color:var(--text-dim)">Q:</span> ${pregunta.texto}<br>
+                <span style="color:var(--blue-light);font-weight:600">→ ${respuesta}</span>
+              </div>`:''
+            ).join('')}`:''}
+          </div>
+        </div>
+      </div>`;
+
+    // Animar barras
+    setTimeout(()=>{
+      document.querySelectorAll('.alt-bar-fill').forEach(el=>{
+        el.style.width = el.dataset.target+'%';
+      });
+    }, 100);
+
+    // Ring chart
+    setTimeout(()=>{
+      const ctx = document.getElementById('ringCanvas')?.getContext('2d');
+      if(!ctx) return;
+      if(ringChart) ringChart.destroy();
+      const pct = principal.porcentaje;
+      ringChart = new Chart(ctx,{
+        type:'doughnut',
+        data:{
+          datasets:[{
+            data:[pct,100-pct],
+            backgroundColor:[getColorByPct(pct),'rgba(255,255,255,0.05)'],
+            borderWidth:0,
+            cutout:'72%'
+          }]
+        },
+        options:{responsive:false,animation:{duration:1200,easing:'easeOutQuart'},plugins:{legend:{display:false},tooltip:{enabled:false}}}
+      });
+    }, 150);
+
+    // Bar chart
+    setTimeout(()=>{
+      const ctx2 = document.getElementById('barCanvas')?.getContext('2d');
+      if(!ctx2) return;
+      if(barChart) barChart.destroy();
+      barChart = new Chart(ctx2,{
+        type:'bar',
+        data:{
+          labels: top3.map(c=>c.nombre.length>22?c.nombre.substring(0,22)+'…':c.nombre),
+          datasets:[{
+            data: top3.map(c=>c.porcentaje),
+            backgroundColor: barColors.slice(0,top3.length),
+            borderRadius:6,
+            borderSkipped:false
+          }]
+        },
+        options:{
+          responsive:true, maintainAspectRatio:false,
+          animation:{duration:1000},
+          plugins:{legend:{display:false},tooltip:{
+            callbacks:{label:ctx=>`${ctx.parsed.y}% de certeza`}
+          }},
+          scales:{
+            x:{ticks:{color:'#94A3B8',font:{size:10}},grid:{display:false}},
+            y:{ticks:{color:'#94A3B8',font:{size:10},callback:v=>v+'%'},
+               grid:{color:'rgba(255,255,255,0.05)'},max:100,min:0}
+          }
+        }
+      });
+    }, 200);
+
+    // Explicación
+    this.renderExplanation(trazabilidad, diag);
+  },
+
+  renderExplanation(trazabilidad, diag) {
+    const body = document.getElementById('explanation-body');
+    const sintItems = trazabilidad.filter(t=>t.tipo==='sintoma');
+    const qItems    = trazabilidad.filter(t=>t.tipo==='pregunta');
+    const rItems    = trazabilidad.filter(t=>t.tipo==='regla');
+
+    body.innerHTML = `
+      <h4 style="margin-bottom:1.2rem;font-size:0.9rem;color:var(--text-muted)">
+        El sistema experto llegó a este diagnóstico aplicando <strong style="color:var(--text)">${rItems.length} reglas IF-THEN</strong>
+        basadas en <strong style="color:var(--text)">${sintItems.length}</strong> asociaciones de síntomas y
+        <strong style="color:var(--text)">${qItems.length}</strong> preguntas diferenciadoras.
+      </h4>
+
+      <div style="margin-bottom:0.5rem;font-size:0.78rem;font-weight:700;text-transform:uppercase;letter-spacing:0.1em;color:var(--text-dim)">
+        Síntomas → Puntaje inicial
+      </div>
+      ${sintItems.slice(0,8).map(t=>{
+        const s=KB.sintomas.find(x=>x.id===t.sid);
+        const c=KB.causas.find(x=>x.id===t.cId);
+        if(!s||!c) return '';
+        return `<div class="trace-step">
+          <div class="trace-icon sintoma">🔵</div>
+          <div class="trace-text"><strong>${s.icono} ${s.nombre}</strong> → aporta +${t.puntos} pts a "${c.nombre}"</div>
+        </div>`;
+      }).join('')}
+
+      ${qItems.length?`
+      <div style="margin:1rem 0 0.5rem;font-size:0.78rem;font-weight:700;text-transform:uppercase;letter-spacing:0.1em;color:var(--text-dim)">
+        Preguntas diferenciadoras respondidas
+      </div>
+      ${qItems.map(t=>{
+        const q=KB.preguntas.find(x=>x.id===t.qId);
+        return q?`<div class="trace-step">
+          <div class="trace-icon pregunta">❓</div>
+          <div class="trace-text"><strong>${q.texto}</strong><br>Respuesta: <span style="color:var(--blue-light);font-weight:600">"${t.val}"</span></div>
+        </div>`:'';
+      }).join('')}`:''}
+
+      <div style="margin:1rem 0 0.5rem;font-size:0.78rem;font-weight:700;text-transform:uppercase;letter-spacing:0.1em;color:var(--text-dim)">
+        Reglas IF-THEN disparadas
+      </div>
+      ${rItems.map(t=>{
+        const r=KB.reglas.find(x=>x.id===t.reglaId);
+        const c=KB.causas.find(x=>x.id===t.causa);
+        if(!r||!c) return '';
+        const conds = r.condiciones.map(cd=>{
+          if(cd.t==='s'){const s2=KB.sintomas.find(x=>x.id===cd.id); return s2?`SÍNTOMA(${s2.nombre})`:`S(${cd.id})`;}
+          return `PREGUNTA(${cd.id}="${cd.v}")`;
+        }).join(' AND ');
+        return `<div class="trace-step">
+          <div class="trace-icon regla">✅</div>
+          <div class="trace-text">
+            <strong>${r.id}:</strong> IF ${conds}<br>
+            THEN → "${c.nombre}" — Certeza base: <span style="color:var(--green);font-weight:700">${t.certeza}%</span>
+          </div>
+        </div>`;
+      }).join('')}
+    `;
+  },
+
+  toggleExplanation() {
+    const body = document.getElementById('explanation-body');
+    const icon = document.getElementById('toggle-icon');
+    body.classList.toggle('open');
+    icon.style.transform = body.classList.contains('open') ? 'rotate(180deg)' : '';
+  }
+};
+
+/* ── Helpers de colores ── */
+function getColorByPct(pct){
+  if(pct>=85) return '#10B981';
+  if(pct>=65) return '#3B82F6';
+  if(pct>=45) return '#F59E0B';
+  return '#EF4444';
+}
+
+// Exponer globalmente
+window.App = App;
+
+// Init
+App.initDiag();
+</script>
+</body>
+</html>
